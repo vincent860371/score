@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>课堂积分管理系统</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+
+        .bento-box {
+            background: white;
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            transition: all 0.3s ease;
+        }
+
+        .bento-box:hover {
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+
+        .btn {
+            transition: all 0.2s ease;
+            cursor: pointer;
+            border-radius: 8px;
+            padding: 8px 16px;
+            font-weight: 500;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .student-card {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            border-radius: 12px;
+            padding: 16px;
+            cursor: move;
+            transition: all 0.3s ease;
+            border: 2px solid transparent;
+        }
+
+        .student-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+        }
+
+        .student-card.dragging {
+            opacity: 0.5;
+        }
+
+        .group-card {
+            background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
+            border-radius: 12px;
+            padding: 20px;
+            transition: all 0.3s ease;
+            border: 2px solid transparent;
+        }
+
+        .group-card.drag-over {
+            border-color: #667eea;
+            background: linear-gradient(135deg, #fff5e1 0%, #ffd89f 100%);
+        }
+
+        .score-badge {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .input-field {
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 10px 14px;
+            transition: all 0.2s ease;
+            width: 100%;
+        }
+
+        .input-field:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .score-btn {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            font-weight: 600;
+            transition: all 0.2s ease;
+        }
+
+        .score-btn:hover {
+            transform: scale(1.1);
+        }
+
+        .api-result {
+            background: #f7fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 12px;
+            max-height: 150px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+        }
+
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 16px;
+        }
+
+        input[type="password"]::-ms-reveal {
+            display: none;
+        }
+    </style>
+</head>
+<body class="p-6">
+    <div class="max-w-7xl mx-auto">
+        <!-- 标题 -->
+        <div class="text-center mb-6">
+            <h1 class="text-4xl font-bold text-white mb-2">
+                <i class="fas fa-graduation-cap mr-3"></i>课堂积分管理系统
+            </h1>
+            <p class="text-white/80">简洁优雅的积分管理工具</p>
+        </div>
+
+        <!-- 顶部控制面板 -->
+        <div class="bento-box mb-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- 班级名称 -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                        <i class="fas fa-school mr-2"></i>班级名称
+                    </label>
+                    <input type="text" id="className" class="input-field" placeholder="请输入班级名称">
+                </div>
+
+                <!-- API Key -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                        <i class="fas fa-key mr-2"></i>API Key
+                    </label>
+                    <input type="password" id="apiKey" class="input-field" placeholder="请输入API Key">
+                </div>
+
+                <!-- 分组名称 -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                        <i class="fas fa-users mr-2"></i>创建分组
+                    </label>
+                    <div class="flex gap-2">
+                        <input type="text" id="groupName" class="input-field" placeholder="输入分组名称">
+                        <button onclick="createGroup()" class="btn bg-purple-600 text-white hover:bg-purple-700 px-4">
+                            <i class="fas fa-plus"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Excel 导入 -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                        <i class="fas fa-file-excel mr-2"></i>导入名单
+                    </label>
+                    <input type="file" id="excelFile" accept=".xlsx,.xls" class="input-field" onchange="handleFileUpload(event)">
+                </div>
+
+                <!-- 操作按钮组 -->
+                <div class="col-span-1 md:col-span-2 flex flex-wrap gap-2 items-end">
+                    <button onclick="clearAllScores()" class="btn bg-yellow-500 text-white hover:bg-yellow-600">
+                        <i class="fas fa-eraser mr-2"></i>清除积分
+                    </button>
+                    <button onclick="importHistory()" class="btn bg-blue-500 text-white hover:bg-blue-600">
+                        <i class="fas fa-history mr-2"></i>导入历史
+                    </button>
+                    <button onclick="uploadToAPI()" class="btn bg-green-500 text-white hover:bg-green-600">
+                        <i class="fas fa-cloud-upload-alt mr-2"></i>上传积分
+                    </button>
+                    <button onclick="clearAll()" class="btn bg-red-500 text-white hover:bg-red-600">
+                        <i class="fas fa-trash-alt mr-2"></i>清除所有
+                    </button>
+                </div>
+            </div>
+
+            <!-- API 返回结果 -->
+            <div class="mt-4">
+                <label class="block text-sm font-medium text-gray-700 mb-2">
+                    <i class="fas fa-terminal mr-2"></i>API 返回结果
+                </label>
+                <div id="apiResult" class="api-result text-gray-600">等待API调用...</div>
+            </div>
+        </div>
+
+        <!-- 主内容区域 -->
+        <div class="grid grid-cols-1 lg:grid-cols-10 gap-6">
+            <!-- 左侧：分组列表 (30%) -->
+            <div class="lg:col-span-3">
+                <div class="bento-box">
+                    <h2 class="text-xl font-bold text-gray-800 mb-4 flex items-center">
+                        <i class="fas fa-layer-group mr-2 text-purple-600"></i>
+                        分组管理
+                    </h2>
+                    <div id="groupsList" class="space-y-4">
+                        <!-- 分组卡片将在这里动态生成 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧：学员列表 (70%) -->
+            <div class="lg:col-span-7">
+                <div class="bento-box">
+                    <h2 class="text-xl font-bold text-gray-800 mb-4 flex items-center">
+                        <i class="fas fa-user-graduate mr-2 text-purple-600"></i>
+                        学员管理
+                    </h2>
+                    <div id="studentsList" class="grid-container">
+                        <!-- 学员卡片将在这里动态生成 -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 数据存储
+        let groups = [];
+        let students = [];
+
+        // 创建分组
+        function createGroup() {
+            const groupNameInput = document.getElementById('groupName');
+            const groupName = groupNameInput.value.trim();
+            
+            if (!groupName) {
+                alert('请输入分组名称！');
+                return;
+            }
+
+            if (groups.some(g => g.name === groupName)) {
+                alert('分组名称已存在！');
+                return;
+            }
+
+            groups.push({
+                id: Date.now(),
+                name: groupName,
+                score: 0
+            });
+
+            groupNameInput.value = '';
+            renderGroups();
+        }
+
+        // 渲染分组列表
+        function renderGroups() {
+            const groupsList = document.getElementById('groupsList');
+            
+            if (groups.length === 0) {
+                groupsList.innerHTML = '<p class="text-gray-400 text-center py-8">暂无分组</p>';
+                return;
+            }
+
+            groupsList.innerHTML = groups.map(group => {
+                const groupStudents = students.filter(s => s.group === group.name);
+                const memberCount = groupStudents.length;
+                const totalScore = groupStudents.reduce((sum, s) => sum + s.score, 0) + group.score;
+
+                return `
+                    <div class="group-card" 
+                         ondrop="drop(event, '${group.name}')" 
+                         ondragover="allowDrop(event)"
+                         ondragleave="dragLeave(event)">
+                        <div class="flex justify-between items-start mb-3">
+                            <div>
+                                <h3 class="text-lg font-bold text-gray-800">${group.name}</h3>
+                                <p class="text-sm text-gray-600">
+                                    <i class="fas fa-users mr-1"></i>${memberCount} 人
+                                </p>
+                            </div>
+                            <button onclick="deleteGroup('${group.name}')" 
+                                    class="text-red-500 hover:text-red-700 text-xl">
+                                <i class="fas fa-times-circle"></i>
+                            </button>
+                        </div>
+                        
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-sm text-gray-600">总积分</span>
+                            <span class="score-badge">${totalScore}</span>
+                        </div>
+
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm text-gray-600">集体积分</span>
+                            <div class="flex items-center gap-2">
+                                <button onclick="updateGroupScore('${group.name}', -1)" 
+                                        class="score-btn bg-red-500 text-white hover:bg-red-600">
+                                    -
+                                </button>
+                                <span class="score-badge">${group.score}</span>
+                                <button onclick="updateGroupScore('${group.name}', 1)" 
+                                        class="score-btn bg-green-500 text-white hover:bg-green-600">
+                                    +
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 渲染学员列表
+        function renderStudents() {
+            const studentsList = document.getElementById('studentsList');
+            
+            if (students.length === 0) {
+                studentsList.innerHTML = '<p class="text-gray-400 text-center py-8 col-span-full">暂无学员</p>';
+                return;
+            }
+
+            studentsList.innerHTML = students.map(student => `
+                <div class="student-card" 
+                     draggable="true" 
+                     ondragstart="drag(event, ${student.id})"
+                     id="student-${student.id}">
+                    <div class="flex justify-between items-start mb-3">
+                        <div>
+                            <h3 class="text-base font-bold text-gray-800">${student.name}</h3>
+                            <p class="text-xs text-gray-600">
+                                <i class="fas fa-layer-group mr-1"></i>
+                                ${student.group || '未分组'}
+                            </p>
+                        </div>
+                        <span class="score-badge text-sm">${student.score}</span>
+                    </div>
+                    
+                    <div class="flex items-center justify-center gap-2">
+                        <button onclick="updateStudentScore(${student.id}, -1)" 
+                                class="score-btn bg-red-500 text-white hover:bg-red-600">
+                            -
+                        </button>
+                        <button onclick="updateStudentScore(${student.id}, 1)" 
+                                class="score-btn bg-green-500 text-white hover:bg-green-600">
+                            +
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // 更新学员积分
+        function updateStudentScore(studentId, delta) {
+            const student = students.find(s => s.id === studentId);
+            if (student) {
+                student.score = Math.max(0, student.score + delta);
+                renderStudents();
+                renderGroups(); // 联动更新分组积分显示
+            }
+        }
+
+        // 更新分组积分（集体加减分）
+        function updateGroupScore(groupName, delta) {
+            const group = groups.find(g => g.name === groupName);
+            if (group) {
+                group.score = Math.max(0, group.score + delta);
+                renderGroups();
+            }
+        }
+
+        // 删除分组
+        function deleteGroup(groupName) {
+            if (confirm(`确定要删除分组"${groupName}"吗？该分组的学员将变为未分组状态。`)) {
+                groups = groups.filter(g => g.name !== groupName);
+                students.forEach(s => {
+                    if (s.group === groupName) {
+                        s.group = null;
+                    }
+                });
+                renderGroups();
+                renderStudents();
+            }
+        }
+
+        // 拖拽相关函数
+        let draggedStudentId = null;
+
+        function drag(event, studentId) {
+            draggedStudentId = studentId;
+            event.target.classList.add('dragging');
+        }
+
+        function allowDrop(event) {
+            event.preventDefault();
+            event.currentTarget.classList.add('drag-over');
+        }
+
+        function dragLeave(event) {
+            event.currentTarget.classList.remove('drag-over');
+        }
+
+        function drop(event, groupName) {
+            event.preventDefault();
+            event.currentTarget.classList.remove('drag-over');
+            
+            const student = students.find(s => s.id === draggedStudentId);
+            if (student) {
+                student.group = groupName;
+                renderStudents();
+                renderGroups();
+            }
+            
+            draggedStudentId = null;
+        }
+
+        // 处理 Excel 文件上传
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, { type: 'array' });
+                const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                const jsonData = XLSX.utils.sheet_to_json(firstSheet);
+
+                jsonData.forEach(row => {
+                    const name = row['姓名'] || row['name'] || row['Name'];
+                    if (name && !students.some(s => s.name === name)) {
+                        students.push({
+                            id: Date.now() + Math.random(),
+                            name: name,
+                            score: 0,
+                            group: null
+                        });
+                    }
+                });
+
+                renderStudents();
+                alert(`成功导入 ${jsonData.length} 名学员！`);
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        // 清除所有积分
+        function clearAllScores() {
+            if (confirm('确定要清除所有积分吗？')) {
+                students.forEach(s => s.score = 0);
+                groups.forEach(g => g.score = 0);
+                renderStudents();
+                renderGroups();
+                alert('积分已清除！');
+            }
+        }
+
+        // 清除所有数据
+        function clearAll() {
+            if (confirm('确定要清除所有分组和学员信息吗？此操作不可恢复！')) {
+                students = [];
+                groups = [];
+                renderStudents();
+                renderGroups();
+                alert('所有数据已清除！');
+            }
+        }
+
+        // 导入历史积分（暂未实现）
+        function importHistory() {
+            alert('导入历史积分功能即将上线！');
+        }
+
+        // 上传数据到 API
+        async function uploadToAPI() {
+            const className = document.getElementById('className').value.trim();
+            const apiKey = document.getElementById('apiKey').value.trim();
+            const apiResultDiv = document.getElementById('apiResult');
+
+            if (!className) {
+                alert('请输入班级名称！');
+                return;
+            }
+
+            if (!apiKey) {
+                alert('请输入API Key！');
+                return;
+            }
+
+            // 准备上传数据
+            const uploadData = [];
+
+            // 添加学员数据
+            students.forEach(student => {
+                uploadData.push({
+                    "班级": className,
+                    "姓名": student.name,
+                    "得分": student.score,
+                    "分组": student.group || "未分组"
+                });
+            });
+
+            // 添加分组集体积分数据
+            groups.forEach(group => {
+                if (group.score !== 0) { // 只上传有积分的分组
+                    uploadData.push({
+                        "班级": className,
+                        "姓名": group.name,
+                        "得分": group.score,
+                        "分组": group.name
+                    });
+                }
+            });
+
+            // 构造发送给智能体的消息
+            const message = "保存数据" + JSON.stringify(uploadData);
+
+            apiResultDiv.innerHTML = '<span class="text-blue-600">正在上传...</span>';
+
+            try {
+                const response = await fetch('https://api.coze.cn/v3/chat', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${apiKey}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        "bot_id": "7569628987882799119",
+                        "user_id": "classroom_score_system",
+                        "stream": false,
+                        "auto_save_history": true,
+                        "additional_messages": [
+                            {
+                                "role": "user",
+                                "content": message,
+                                "content_type": "text"
+                            }
+                        ]
+                    })
+                });
+
+                const result = await response.json();
+                
+                if (response.ok) {
+                    apiResultDiv.innerHTML = `<span class="text-green-600">✓ 上传成功！</span><br><pre class="mt-2">${JSON.stringify(result, null, 2)}</pre>`;
+                } else {
+                    apiResultDiv.innerHTML = `<span class="text-red-600">✗ 上传失败</span><br><pre class="mt-2">${JSON.stringify(result, null, 2)}</pre>`;
+                }
+            } catch (error) {
+                apiResultDiv.innerHTML = `<span class="text-red-600">✗ 错误: ${error.message}</span>`;
+            }
+        }
+
+        // 初始化页面
+        renderGroups();
+        renderStudents();
+    </script>
+</body>
+</html>
+
